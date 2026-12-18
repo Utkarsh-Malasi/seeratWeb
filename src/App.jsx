@@ -67,11 +67,11 @@ const projects = [
 
   {
     id: 'kulwinder-billa',
-    title: 'Music Video – Kulwinder Billa',
+    title: 'Mil Tan Jaave – Kulwinder Billa',
     category: 'song',
     typeLabel: 'Music Video',
     role: 'Featured Appearance',
-    year: '2023',
+    year: '2025',
     image: 'https://img.youtube.com/vi/fO39St3ADnk/hqdefault.jpg',
     videoLink: 'https://www.youtube.com/watch?v=fO39St3ADnk',
   },
@@ -254,19 +254,67 @@ const projects = [
     videoLink: 'https://youtu.be/igzdSNigUHk?si=cW8CsXj77puhMiqK',
   },
 
-  // ===================== ADVERTISEMENT =====================
+  {
+    id: 'main-tere-qurbaan',
+    title: 'Main Tere Qurbaan',
+    category: 'film',
+    typeLabel: 'Feature Film',
+    role: 'Child Artist',
+    year: '2025',
+    image: 'https://img.youtube.com/vi/ucNLx417CQM/hqdefault.jpg',
+    videoLink: 'https://www.youtube.com/watch?v=ucNLx417CQM',
+  },
+];
 
-//   {
-//     id: 'tata-allianz',
-//     title: 'TATA Allianz Group Advertisement',
-//     category: 'ad',
-//     typeLabel: 'Commercial',
-//     role: 'Featured Child',
-//     year: '2023',
-//     image: 'https://img.youtube.com/vi/gg7XZ3d4zWg/hqdefault.jpg',
-//     videoLink: 'https://www.youtube.com/watch?v=gg7XZ3d4zWg',
-//   },
- ];
+// Credits without a confirmed official video/poster link are listed separately.
+const notableProjects = [
+  { title: 'Sehajveer', meta: 'TV Serial · Zee Punjabi' },
+  { title: 'HBN', meta: 'Broadcast' },
+  { title: 'Scare Face', meta: 'Feature Film' },
+  { title: 'A Crime Near Committed', meta: 'Star Films Production, Derabassi' },
+  { title: 'Social Media', meta: 'Star Films Production, Derabassi' },
+  { title: 'Navi Saver', meta: 'Star Films Production, Derabassi' },
+  { title: 'Dee Rani', meta: 'Music Video' },
+  { title: 'Love U Bebe', meta: 'Music Video' },
+  { title: 'Mahi – Ninja', meta: 'Music Video' },
+  { title: 'Kudrat Da Rang 2', meta: 'Music Video' },
+  { title: 'Hala Dil', meta: 'Music Video' },
+  { title: 'Rabba Mainu Maaf Kari', meta: 'Music Video' },
+  { title: 'Rafoo', meta: 'Music Video' },
+  { title: 'Amazon Digital', meta: 'Advertisement' },
+  { title: 'TATA Allianz', meta: 'Advertisement' },
+  { title: 'BJP', meta: 'Advertisement' },
+];
+
+const VIDEO_VOLUME = 0.6
+
+// Try to autoplay with sound. If the browser blocks it, fall back to a muted
+// autoplay and restore the audio on the first user interaction.
+const playWithAudio = (video) => {
+  if (!video) return
+  video.volume = VIDEO_VOLUME
+  const attempt = video.play()
+  if (!attempt || typeof attempt.catch !== 'function') return
+  attempt.catch(() => {
+    video.muted = true
+    const mutedPlay = video.play()
+    if (mutedPlay && typeof mutedPlay.catch === 'function') {
+      mutedPlay.catch(() => {})
+    }
+    const restoreAudio = () => {
+      video.muted = false
+      video.volume = VIDEO_VOLUME
+      const resume = video.play()
+      if (resume && typeof resume.catch === 'function') {
+        resume.catch(() => {})
+      }
+    }
+    window.addEventListener('pointerdown', restoreAudio, { once: true })
+    window.addEventListener('keydown', restoreAudio, { once: true })
+    window.addEventListener('touchstart', restoreAudio, { once: true })
+  })
+}
+
 const galleryModules = import.meta.glob(
   './images/gallery/**/*.{png,jpg,jpeg,webp,avif}',
   { eager: true }
@@ -338,6 +386,42 @@ function App() {
     }
   }, [])
 
+  // Play each video automatically when it scrolls into view, pause it when it
+  // leaves. Audio is restored on the first user interaction if the browser
+  // blocked sound autoplay.
+  useEffect(() => {
+    const videos = [heroVideoRef.current, showreelVideoRef.current].filter(
+      Boolean,
+    )
+    if (!videos.length) return undefined
+
+    videos.forEach((video) => {
+      video.volume = VIDEO_VOLUME
+    })
+
+    if (!('IntersectionObserver' in window)) {
+      playWithAudio(heroVideoRef.current)
+      return undefined
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          const video = entry.target
+          if (entry.isIntersecting) {
+            playWithAudio(video)
+          } else {
+            video.pause()
+          }
+        })
+      },
+      { threshold: 0.5 },
+    )
+
+    videos.forEach((video) => observer.observe(video))
+    return () => observer.disconnect()
+  }, [])
+
   const filteredProjects =
     activeFilter === 'all'
       ? projects
@@ -352,8 +436,45 @@ function App() {
     })
   }
 
+  const stepGallery = (direction) => {
+    setGallerySelection((current) => {
+      if (!current) return current
+      const currentIndex = galleryImages.findIndex(
+        (image) => image.id === current.id,
+      )
+      const nextIndex =
+        (currentIndex + direction + galleryImages.length) %
+        galleryImages.length
+      return galleryImages[nextIndex]
+    })
+  }
+
+  useEffect(() => {
+    if (!gallerySelection) return undefined
+    const handleKey = (event) => {
+      if (event.key === 'Escape') {
+        setGallerySelection(null)
+      } else if (event.key === 'ArrowLeft') {
+        stepGallery(-1)
+      } else if (event.key === 'ArrowRight') {
+        stepGallery(1)
+      }
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  }, [gallerySelection])
+
+  const galleryPosition = gallerySelection
+    ? galleryImages.findIndex((image) => image.id === gallerySelection.id) + 1
+    : 0
+
   return (
     <div className="app-root">
+      <div className="bg-decor" aria-hidden="true">
+        <span className="blob blob-1" />
+        <span className="blob blob-2" />
+        <span className="blob blob-3" />
+      </div>
       <header className="site-header">
         <div className="container header-inner">
           <div className="logo-container">
@@ -439,9 +560,9 @@ function App() {
                     className="hero-image"
                     src={profileVideo}
                     poster={heroPoster}
-                    muted
                     playsInline
                     controls
+                    preload="auto"
                     onPlay={(event) => pauseOtherVideo(event.currentTarget)}
                   />
                   <div className="hero-badge">
@@ -460,6 +581,7 @@ function App() {
           <div className="container">
             <div className="section-inner" data-animate>
               <div className="section-header">
+                <span className="section-kicker">The Artist</span>
                 <h2>About</h2>
                 <p>
                   Professional, warm, and camera-ready, with a cinematic
@@ -487,7 +609,7 @@ function App() {
                   <dl className="detail-list">
                     <div className="detail-row">
                       <dt>Age</dt>
-                      <dd>9 years</dd>
+                      <dd>10 years (screen age 11&ndash;12)</dd>
                     </div>
                     <div className="detail-row">
                       <dt>Height</dt>
@@ -499,21 +621,50 @@ function App() {
                     </div>
                     <div className="detail-row">
                       <dt>Location</dt>
-                      <dd>Mohali,Punjab</dd>
+                      <dd>Mohali, Punjab</dd>
                     </div>
                     <div className="detail-row">
                       <dt>Languages</dt>
                       <dd>English, Hindi, Punjabi</dd>
                     </div>
+                    <div className="detail-row">
+                      <dt>Education</dt>
+                      <dd>Learning Paths School, Class 5, Mohali</dd>
+                    </div>
+                    <div className="detail-row">
+                      <dt>Work Experience</dt>
+                      <dd>5 years</dd>
+                    </div>
+                    <div className="detail-row">
+                      <dt>Hair Color</dt>
+                      <dd>Black</dd>
+                    </div>
+                    <div className="detail-row">
+                      <dt>Eye Color</dt>
+                      <dd>Brown</dd>
+                    </div>
+                    <div className="detail-row">
+                      <dt>Skin Tone</dt>
+                      <dd>Fair</dd>
+                    </div>
+                    <div className="detail-row">
+                      <dt>Body Type</dt>
+                      <dd>Normal</dd>
+                    </div>
                   </dl>
                   <div className="skills">
                     <h3>Skills</h3>
                     <ul className="chips">
-                      <li>On-camera acting</li>
-                      <li>Dialogue delivery</li>
-                      <li>Facial expressions</li>
+                      <li>Acting</li>
                       <li>Dancing</li>
-                      <li>Photoshoots</li>
+                      <li>Cricket</li>
+                    </ul>
+                  </div>
+                  <div className="skills">
+                    <h3>Hobbies</h3>
+                    <ul className="chips">
+                      <li>Cricket</li>
+                      <li>Dancing</li>
                     </ul>
                   </div>
                 </div>
@@ -526,6 +677,7 @@ function App() {
           <div className="container">
             <div className="section-inner" data-animate>
               <div className="section-header">
+                <span className="section-kicker">Selected Work</span>
                 <h2>Projects</h2>
                 <p>
                   Selected work across television, films, songs, and brand
@@ -581,17 +733,6 @@ function App() {
                 >
                   Songs
                 </button>
-                {/* <button
-                  type="button"
-                  className={`filter-btn${
-                    activeFilter === 'ad' ? ' active' : ''
-                  }`}
-                  role="tab"
-                  aria-selected={activeFilter === 'ad' ? 'true' : 'false'}
-                  onClick={() => setActiveFilter('ad')}
-                >
-                  Advertisements
-                </button> */}
               </div>
               <div className="project-grid">
                 {filteredProjects.map((project) => (
@@ -606,25 +747,47 @@ function App() {
                         alt={project.title}
                         loading="lazy"
                       />
+                      <span className="project-tag">{project.typeLabel}</span>
+                      <span className="project-play" aria-hidden="true">
+                        <svg viewBox="0 0 24 24">
+                          <path d="M8 5.5v13l11-6.5z" />
+                        </svg>
+                      </span>
                     </div>
                     <div className="project-meta">
-                      <span className="project-tag">{project.typeLabel}</span>
                       <h3 className="project-title">{project.title}</h3>
-                      <p className="project-role">Role: {project.role}</p>
-                      <p className="project-year">{project.year}</p>
-                      <p className="project-description">
-                        {project.description}
+                      <p className="project-sub">
+                        {project.role}
+                        {project.year ? ` · ${project.year}` : ''}
                       </p>
                       <button
                         type="button"
                         className="text-link"
                         onClick={() => setSelectedProject(project)}
                       >
-                        View Details
+                        View details
+                        <span aria-hidden="true">↗</span>
                       </button>
                     </div>
                   </article>
                 ))}
+              </div>
+
+              <div className="notable-block">
+                <div className="notable-head">
+                  <h3>Some other notable projects</h3>
+                  <span className="notable-count">
+                    {notableProjects.length} credits
+                  </span>
+                </div>
+                <ul className="notable-list">
+                  {notableProjects.map((item) => (
+                    <li key={item.title} className="notable-item">
+                      <span className="notable-title">{item.title}</span>
+                      <span className="notable-meta">{item.meta}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
           </div>
@@ -634,6 +797,7 @@ function App() {
           <div className="container">
             <div className="section-inner" data-animate>
               <div className="section-header">
+                <span className="section-kicker">Portfolio</span>
                 <h2>Gallery</h2>
                 <p>
                   Curated images that highlight range, expressions, and on-camera
@@ -641,18 +805,20 @@ function App() {
                 </p>
               </div>
               <div className="gallery-grid">
-                {galleryImages.map((image) => (
+                {galleryImages.map((image, index) => (
                   <button
                     key={image.id}
                     type="button"
                     className="gallery-item"
                     onClick={() => setGallerySelection(image)}
+                    aria-label={`Open gallery image ${index + 1}`}
                   >
-                    <img
-                      src={image.thumb}
-                      alt={image.alt}
-                      loading="lazy"
-                    />
+                    <img src={image.thumb} alt={image.alt} loading="lazy" />
+                    <span className="gallery-overlay" aria-hidden="true">
+                      <svg viewBox="0 0 24 24">
+                        <path d="M15 3h6v6h-2V6.4l-4.3 4.3-1.4-1.4L17.6 5H15V3ZM3 15h2v2.6l4.3-4.3 1.4 1.4L6.4 19H9v2H3v-6Z" />
+                      </svg>
+                    </span>
                   </button>
                 ))}
               </div>
@@ -664,6 +830,7 @@ function App() {
           <div className="container">
             <div className="section-inner" data-animate>
               <div className="section-header">
+                <span className="section-kicker">In Motion</span>
                 <h2>Showreel</h2>
                 <p>
                   A concise reel showcasing recent performances and on-camera
@@ -678,7 +845,7 @@ function App() {
                     title="Child actor showreel"
                     controls
                     playsInline
-                    preload="metadata"
+                    preload="auto"
                     onPlay={(event) => pauseOtherVideo(event.currentTarget)}
                   />
                 </div>
@@ -716,6 +883,7 @@ function App() {
           <div className="container">
             <div className="section-inner" data-animate>
               <div className="section-header">
+                <span className="section-kicker">Let&apos;s Talk</span>
                 <h2>Contact</h2>
                 <p>
                   For casting, auditions, and collaborations, please use the
@@ -737,19 +905,19 @@ function App() {
                       <span className="contact-link-text">+91 97791 19333</span>
                     </a>
 
-                    <a href="mailto:seeratofficial216@gmail.com" className="contact-link-item">
+                    <a href="mailto:anupreetarora7@gmail.com" className="contact-link-item">
                       <div className="contact-link-icon">
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                           <path d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm0 2v.2l8 5 8-5V7H4Zm0 3.5V17h16v-6.5l-7.4 4.6a2 2 0 0 1-2.1 0L4 10.5Z" />
                         </svg>
                       </div>
-                      <span className="contact-link-text">seeratofficial216@gmail.com</span>
+                      <span className="contact-link-text">anupreetarora7@gmail.com</span>
                     </a>
                   </div>
 
                   <div className="contact-socials">
                     <a
-                      href="https://www.instagram.com/official_seerat223?utm_source=qr&igsh=aGRnaW1uMDQzcnVy"
+                      href="https://www.instagram.com/seerat.act"
                       target="_blank"
                       rel="noreferrer"
                       className="contact-social-btn"
@@ -760,7 +928,7 @@ function App() {
                       </svg>
                     </a>
                     <a
-                      href="https://share.google/FSN01L7kqvs00nevo"
+                      href="https://www.facebook.com/people/Seeraat-Seeraat-Seeraat/61585040846876/#"
                       target="_blank"
                       rel="noreferrer"
                       className="contact-social-btn"
@@ -769,17 +937,6 @@ function App() {
                       <svg viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M13 21v-7h2.3a1 1 0 0 0 1-.8l.4-2.5A1 1 0 0 0 15.7 9H13V7.2A1.2 1.2 0 0 1 14.3 6H17a1 1 0 0 0 1-1V3.7A1 1 0 0 0 17 2h-3.8A4.2 4.2 0 0 0 9 6.3V9H7a1 1 0 0 0-1 .9v2.3a1 1 0 0 0 1 .8h2v7a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1Z" />
                       </svg>
-                    </a>
-                    <a
-                      href="https://youtube.com/@offical_seerat223?si=30p7oaWdqhq08uHc"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="contact-social-btn"
-                      aria-label="YouTube channel"
-                    >
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M23.5 6.2c-.3-1.1-1.1-2-2.2-2.3C19.3 3.5 12 3.5 12 3.5s-7.3 0-9.3.4c-1.1.3-1.9 1.2-2.2 2.3C.1 8.2 0 12 0 12s.1 3.8.5 5.8c.3 1.1 1.1 2 2.2 2.3 2 .4 9.3.4 9.3.4s7.3 0 9.3-.4c1.1-.3 1.9-1.2 2.2-2.3.4-2 .5-5.8.5-5.8s-.1-3.8-.5-5.8zM9.5 15.5V8.5l6.5 3.5-6.5 3.5z" />
-                        </svg>
                     </a>
                   </div>
                 </div>
@@ -866,6 +1023,14 @@ function App() {
               aria-label="Close image"
               onClick={() => setGallerySelection(null)}
             />
+            <button
+              type="button"
+              className="gallery-nav gallery-nav-prev"
+              aria-label="Previous image"
+              onClick={() => stepGallery(-1)}
+            >
+              ‹
+            </button>
             <div className="modal-content gallery-modal-content">
               <img
                 src={gallerySelection.full}
@@ -873,6 +1038,17 @@ function App() {
                 className="gallery-modal-image"
               />
             </div>
+            <button
+              type="button"
+              className="gallery-nav gallery-nav-next"
+              aria-label="Next image"
+              onClick={() => stepGallery(1)}
+            >
+              ›
+            </button>
+            <span className="gallery-counter">
+              {galleryPosition} / {galleryImages.length}
+            </span>
           </div>
         </div>
       )}
